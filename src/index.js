@@ -85,7 +85,7 @@ async function writeLoginFailures(request, failures) {
 const VERSION_CACHE_SECONDS = 30 * 60;
 
 async function fetchLatestRepoVersion() {
-  const cacheKey = new Request('https://domain-tracker.internal/github-latest');
+  const cacheKey = new Request('https://domain-tracker.internal/github-latest-v2');
   const hasCache = typeof caches !== 'undefined' && caches.default;
   if (hasCache) {
     try {
@@ -94,11 +94,15 @@ async function fetchLatestRepoVersion() {
     } catch (e) {}
   }
   let latest = null;
+  let repoBuildAt = '';
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'domain-tracker' };
   try {
-    const res = await fetch(REPO_API + '/commits?per_page=1', { headers });
-    if (res.ok) {
-      const commits = await res.json();
+    const [commitReq, fileReq] = await Promise.allSettled([
+      fetch(REPO_API + '/commits?per_page=1', { headers }),
+      fetch(REPO_API + '/contents/_worker.js', { headers: { ...headers, Accept: 'application/vnd.github.raw+json' } }),
+    ]);
+    if (commitReq.status === 'fulfilled' && commitReq.value.ok) {
+      const commits = await commitReq.value.json();
       const commit = Array.isArray(commits) ? commits[0] : null;
       const info = commit && commit.commit;
       const publishedAt = info && ((info.committer && info.committer.date) || (info.author && info.author.date));
@@ -112,15 +116,21 @@ async function fetchLatestRepoVersion() {
         };
       }
     }
+    if (fileReq.status === 'fulfilled' && fileReq.value.ok) {
+      const text = await fileReq.value.text();
+      const match = text.match(/^\/\/ build:\s*(\S+)/m);
+      if (match) repoBuildAt = match[1];
+    }
   } catch (e) {}
-  if (latest && hasCache) {
+  const result = { latest, repoBuildAt };
+  if (latest && repoBuildAt && hasCache) {
     try {
-      await caches.default.put(cacheKey, new Response(JSON.stringify(latest), {
+      await caches.default.put(cacheKey, new Response(JSON.stringify(result), {
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + VERSION_CACHE_SECONDS },
       }));
     } catch (e) {}
   }
-  return latest;
+  return result;
 }
 
 function parseInput(body) {
@@ -222,12 +232,13 @@ export default {
       }
       if (url.pathname === '/api/version' && request.method === 'GET') {
         const buildTimestamp = Date.parse(BUILD_TIME);
-        const latest = await fetchLatestRepoVersion();
-        const latestTimestamp = latest ? Date.parse(latest.publishedAt) : NaN;
-        const updateAvailable = Number.isFinite(buildTimestamp) && Number.isFinite(latestTimestamp) && latestTimestamp > buildTimestamp;
+        const { latest, repoBuildAt } = await fetchLatestRepoVersion();
+        const repoBuildTimestamp = Date.parse(repoBuildAt);
+        const updateAvailable = Number.isFinite(buildTimestamp) && Number.isFinite(repoBuildTimestamp) && repoBuildTimestamp > buildTimestamp;
         return json({
           buildAt: BUILD_TIME,
           buildTimestamp: Number.isFinite(buildTimestamp) ? buildTimestamp : null,
+          repoBuildAt: repoBuildAt || null,
           latest,
           updateAvailable,
         });
