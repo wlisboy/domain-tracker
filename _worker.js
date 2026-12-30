@@ -1,3 +1,5 @@
+// build: 2026-12-30T12:34:46.592Z
+
 // src/storage.js
 var KV_KEY = "domains:index";
 function getKV(env) {
@@ -9,7 +11,9 @@ var KVStorage = class {
   }
   async readAll() {
     const raw = await this.kv.get(KV_KEY, "json");
-    return Array.isArray(raw) ? raw : [];
+    if (raw === null || raw === void 0) return [];
+    if (!Array.isArray(raw)) throw new Error("KV \u6570\u636E\u683C\u5F0F\u5F02\u5E38\uFF1Adomains:index \u4E0D\u662F\u6570\u7EC4");
+    return raw;
   }
   async writeAll(records) {
     records.sort((a, b) => a.expiresAt.localeCompare(b.expiresAt) || a.domain.localeCompare(b.domain));
@@ -21,6 +25,11 @@ var KVStorage = class {
   }
   async create(input, id, now) {
     const records = await this.readAll();
+    if (records.some((r) => String(r.domain ?? "").toLowerCase() === input.domain.toLowerCase())) {
+      const err = new Error("\u8BE5\u57DF\u540D\u5DF2\u5B58\u5728");
+      err.code = "DOMAIN_EXISTS";
+      throw err;
+    }
     const record = { id, ...input, createdAt: now, updatedAt: now };
     records.push(record);
     await this.writeAll(records);
@@ -30,6 +39,11 @@ var KVStorage = class {
     const records = await this.readAll();
     const idx = records.findIndex((r) => r.id === id);
     if (idx === -1) return null;
+    if (records.some((r) => r.id !== id && String(r.domain ?? "").toLowerCase() === input.domain.toLowerCase())) {
+      const err = new Error("\u8BE5\u57DF\u540D\u5DF2\u5B58\u5728");
+      err.code = "DOMAIN_EXISTS";
+      throw err;
+    }
     const record = {
       ...records[idx],
       ...input,
@@ -47,6 +61,29 @@ var KVStorage = class {
     if (next.length === records.length) return false;
     await this.writeAll(next);
     return true;
+  }
+  async importMany(inputs, now) {
+    if (!inputs.length) return { created: 0, updated: 0, total: 0 };
+    const records = await this.readAll();
+    const indexByDomain = /* @__PURE__ */ new Map();
+    records.forEach((r, i) => indexByDomain.set(String(r.domain ?? "").toLowerCase(), i));
+    let created = 0;
+    let updated = 0;
+    for (const input of inputs) {
+      const key = input.domain.toLowerCase();
+      const idx = indexByDomain.get(key);
+      if (idx === void 0) {
+        records.push({ id: crypto.randomUUID(), ...input, createdAt: now, updatedAt: now });
+        indexByDomain.set(key, records.length - 1);
+        created++;
+      } else {
+        const existing = records[idx];
+        records[idx] = { ...existing, ...input, id: existing.id, createdAt: existing.createdAt, updatedAt: now };
+        updated++;
+      }
+    }
+    await this.writeAll(records);
+    return { created, updated, total: inputs.length };
   }
 };
 function getStorage(env) {
@@ -77,6 +114,10 @@ var REGISTRARS = {
 };
 var CUSTOM_REGISTRAR = "__custom__";
 
+// src/repo.js
+var REPO_URL = "https://github.com/wlisboy/domain-tracker";
+var REPO_API = "https://api.github.com/repos/wlisboy/domain-tracker";
+
 // src/ui.js
 var BRAND_HTML = '<span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 3.6 9 14 14 0 0 1-3.6 9 14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg></span><span class="brand-name">Domain Tracker</span>';
 var ICONS = {
@@ -92,16 +133,15 @@ var ICONS = {
   arrowUpRight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
   chevronDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
-  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 3.6 9 14 14 0 0 1-3.6 9 14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg>'
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 3.6 9 14 14 0 0 1-3.6 9 14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg>',
+  github: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.18-1.49 3.14-1.18 3.14-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>'
 };
 var BASE_CSS = `
 :root {
   color-scheme: light dark;
 
-  /* \u80CC\u666F:\u6696\u7EB8\u611F\u5206\u7EC4\u5E95\u8272 + \u5361\u7247\u9762(\u53C2\u8003 status.owo.nz) */
   --bg: #f5f4f1; --bg-2: #ebe8e2; --bg-grouped: #f5f4f1; --bg-cell: #fdfcfa; --bg-elevated: #fdfcfa;
 
-  /* \u6587\u672C */
   --label: #262523;
   --label-2: #68635c;
   --label-3: #948e85;
@@ -111,14 +151,12 @@ var BASE_CSS = `
   --border: rgba(38, 37, 35, 0.11);
   --border-strong: rgba(38, 37, 35, 0.22);
 
-  /* \u586B\u5145 */
   --fill: rgba(38, 37, 35, 0.08);
   --fill-2: rgba(38, 37, 35, 0.05);
   --switch-off: #e6e2dc;
   --segment-selected: #fdfcfa;
   --segment-track: #ebe8e2;
 
-  /* \u5F3A\u8C03\u4E0E\u72B6\u6001:\u9676\u571F\u8272 + \u81EA\u7136\u72B6\u6001\u8272 */
   --accent: #c8623f;
   --accent-soft: rgba(200, 98, 63, 0.12);
   --accent-fill: #262523;
@@ -130,7 +168,6 @@ var BASE_CSS = `
   --orange: #8a5f14;
   --gray: #8f8a83;
 
-  /* \u5706\u89D2\u4E0E\u95F4\u8DDD */
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -138,7 +175,6 @@ var BASE_CSS = `
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px;
 
-  /* \u5B57\u4F53\u4E0E\u6587\u5B57\u523B\u5EA6 */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, "Helvetica Neue", "Microsoft YaHei", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", monospace;
   --text-large-title: 1.5rem;
@@ -151,12 +187,10 @@ var BASE_CSS = `
   --text-caption-1: 0.6875rem;
   --text-caption-2: 0.625rem;
 
-  /* \u9634\u5F71 */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 28px -22px rgba(0, 0, 0, 0.18);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.14);
 
-  /* \u52A8\u6548 */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-base: 0.35s;
   --dur-fast: 0.15s;
@@ -194,7 +228,6 @@ var BASE_CSS = `
   }
 }
 
-/* \u624B\u52A8\u5207\u6362:\u6D45\u8272 / \u6DF1\u8272(\u9876\u680F\u6309\u94AE\u5199\u5165 data-theme) */
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -227,7 +260,6 @@ var BASE_CSS = `
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-/* ---------- \u57FA\u7840 ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; font-size: 100%; background: var(--bg-grouped); }
 body {
@@ -258,7 +290,6 @@ button { -webkit-tap-highlight-color: transparent; }
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
-/* ---------- \u6309\u94AE ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; min-width: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-sm);
@@ -289,7 +320,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .icon-btn:hover { background: var(--fill-2); color: var(--label); }
 .icon-btn:active { background: var(--fill); }
 
-/* ---------- \u5206\u6BB5\u63A7\u4EF6 ---------- */
 .segmented {
   display: inline-flex; padding: 2px; border-radius: 9px; background: var(--segment-track); gap: 2px;
 }
@@ -300,7 +330,6 @@ button { -webkit-tap-highlight-color: transparent; }
   line-height: 1; font-weight: 500; cursor: pointer; white-space: nowrap;
   transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
 }
-/* \u628A\u53EF\u70B9\u533A\u57DF\u5411\u5916\u6269\u5230\u7EA6 44px \u9AD8,\u4E0D\u6539\u53D8\u89C6\u89C9\u5C3A\u5BF8 */
 .segmented button::before { content: ""; position: absolute; inset: -7px 0; }
 .segmented button:hover { color: var(--label); }
 .segmented button[aria-pressed="true"] {
@@ -310,7 +339,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .seg-count { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--label-2); }
 .segmented button[aria-pressed="true"] .seg-count { color: var(--accent-text); }
 
-/* ---------- \u8868\u5355\u63A7\u4EF6 ---------- */
 .field { margin-bottom: 14px; }
 .field-label { display: block; margin-bottom: 5px; font-size: var(--text-footnote); line-height: 17px; font-weight: 500; color: var(--label-2); }
 .input, .select, .textarea {
@@ -332,7 +360,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .row2 .field { flex: 1; min-width: 0; }
 .err { color: var(--red-text); font-size: var(--text-footnote); line-height: 17px; min-height: 17px; margin-top: -4px; }
 
-/* ---------- \u65E0\u969C\u788D\u504F\u597D ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
@@ -351,7 +378,6 @@ var APP_CSS = `
 
 .app { min-height: 100vh; min-height: 100dvh; }
 
-/* ---------- \u9876\u90E8\u5DE5\u5177\u680F ---------- */
 .toolbar {
   position: sticky; top: 0; z-index: 40;
   padding-top: env(safe-area-inset-top);
@@ -371,6 +397,17 @@ var APP_CSS = `
 .toolbar-meta { font-family: var(--font-mono); font-size: 11px; line-height: 16px; letter-spacing: 0.01em; color: var(--label-2); white-space: nowrap; }
 .theme-btn { width: 32px; height: 32px; border-radius: 50%; flex: none; }
 .theme-btn svg { width: 17px; height: 17px; }
+.repo-btn { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+.repo-btn svg { width: 17px; height: 17px; }
+.update-badge {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; flex: none;
+  border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text);
+  font-family: var(--font); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap;
+  transition: background-color var(--dur-fast) ease-out;
+}
+.update-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.update-badge:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.update-badge[hidden] { display: none; }
 .account-pill {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 3px;
   flex: none; border-radius: var(--radius-pill); background: var(--bg-cell);
@@ -390,7 +427,6 @@ var APP_CSS = `
 .logout-btn::before { content: ""; position: absolute; inset: -8px -6px; }
 .logout-btn:hover { color: var(--label); }
 
-/* ---------- \u9875\u9762 ---------- */
 .screen {
   max-width: calc(var(--page-max) + 32px); margin: 0 auto;
   padding: 22px max(16px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -400,8 +436,8 @@ var APP_CSS = `
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 2px 0 18px; }
 .title-row h1 { font-size: var(--text-large-title); line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--label); }
 .title-row .btn { flex: none; }
+.title-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; flex-wrap: wrap; }
 
-/* ---------- \u641C\u7D22\u4E0E\u7B5B\u9009 ---------- */
 .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .search { position: relative; flex: 0 0 280px; width: 280px; max-width: 280px; min-width: 0; }
 .search > svg { position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--label-2); pointer-events: none; }
@@ -473,7 +509,6 @@ var APP_CSS = `
 }
 .view-toggle svg { width: 16px; height: 16px; }
 
-/* ---------- \u5206\u7EC4\u5217\u8868 ---------- */
 .list { background: var(--bg-cell); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden; }
 .list-row {
   position: relative; display: flex; flex-wrap: wrap; align-items: center;
@@ -505,7 +540,6 @@ var APP_CSS = `
 .list-empty h2 { font-size: var(--text-headline); line-height: 20px; font-weight: 600; color: var(--label); }
 .list-empty p { margin-top: 4px; font-size: var(--text-subhead); line-height: 19px; color: var(--label-2); }
 
-/* ---------- \u5361\u7247\u5E03\u5C40 ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .domain-card {
   display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 8px;
@@ -525,7 +559,6 @@ var APP_CSS = `
 .card-meta-row .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .card-actions { display: flex; align-items: center; justify-content: flex-end; margin: 0 -4px 0 0; padding-top: 2px; border-top: 1px solid var(--border); }
 
-/* ---------- \u8868\u5355 Sheet(\u7A84\u5C4F\u5E95\u90E8\u5F39\u51FA,\u5BBD\u5C4F\u5C45\u4E2D\u9762\u677F) ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center;
   padding: var(--space-6); background: rgba(20, 18, 16, 0.38);
@@ -547,13 +580,13 @@ var APP_CSS = `
 .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -24px; padding: 0 24px; }
 .sheet-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); flex: none; }
 
-/* ---------- \u54CD\u5E94\u5F0F:\u6309\u5BBD\u5EA6\u9002\u914D,\u4E0D\u6309\u8BBE\u5907 ---------- */
 @media (max-width: 520px) {
   .toolbar-meta { display: none; }
 }
 @media (max-width: 760px) {
   .toolbar-inner { gap: var(--space-2); }
   .theme-btn { width: 36px; height: 36px; }
+  .repo-btn { width: 36px; height: 36px; }
   .screen { padding-top: 16px; }
   .title-row { margin-bottom: 14px; }
   .title-row h1 { font-size: 1.25rem; line-height: 28px; }
@@ -561,7 +594,6 @@ var APP_CSS = `
   .controls-left { width: 100%; }
   .controls-right { width: 100%; margin-left: 0; flex-wrap: wrap; gap: 8px; }
   .search { flex: 1 1 100%; width: 100%; max-width: none; min-width: 0; }
-  /* iOS \u8F93\u5165\u6846\u5B57\u53F7\u5C0F\u4E8E 16px \u4F1A\u81EA\u52A8\u653E\u5927\u9875\u9762 */
   .search input, .input, .select, .textarea { font-size: 16px; }
   .controls .segmented { flex: 1 1 100%; display: flex; margin-left: 0; }
   .controls .segmented button { flex: 1; }
@@ -609,7 +641,7 @@ function renderApp(cfg) {
   <script>window.ICONS = ${JSON.stringify(ICONS)};<\/script>
   <script>window.BRAND = ${JSON.stringify(BRAND_HTML)};<\/script>
   <script>window.CUSTOM = ${JSON.stringify(CUSTOM_REGISTRAR)};<\/script>
-  <script>window.CFG = ${JSON.stringify({ username: cfg.username, registrars: cfg.registrars, warnDays: cfg.warnDays, timezone: cfg.timezone })};<\/script>
+  <script>window.CFG = ${JSON.stringify({ username: cfg.username, registrars: cfg.registrars, warnDays: cfg.warnDays, timezone: cfg.timezone, repoUrl: REPO_URL })};<\/script>
   <script>
     const CFG = window.CFG;
     const ICONS = window.ICONS;
@@ -617,10 +649,11 @@ function renderApp(cfg) {
     const app = document.getElementById('app');
     let domains = [];
     let editing = null;
-    let view = 'all';   // \u7B5B\u9009:all / warn / expired
-    let query = '';     // \u641C\u7D22\u5173\u952E\u8BCD
-    let sort = 'expiry-asc'; // \u6392\u5E8F:expiry-asc / expiry-desc / domain-asc / registered-desc
-    let layout = 'list';     // \u5E03\u5C40:list / card
+    let view = 'all';
+    let query = '';
+    let sort = 'expiry-asc';
+    let layout = 'list';
+    let updateInfo = null;
     const SORT_OPTIONS = [
       ['expiry-asc', '\u5230\u671F\u65F6\u95F4 \u8FD1\u2192\u8FDC'],
       ['expiry-desc', '\u5230\u671F\u65F6\u95F4 \u8FDC\u2192\u8FD1'],
@@ -643,7 +676,6 @@ function renderApp(cfg) {
     function daysLeft(expiresAt) {
       return Math.round((new Date(expiresAt + 'T00:00:00Z') - new Date(todayStr() + 'T00:00:00Z')) / 86400000);
     }
-    // \u72B6\u6001:\u5DF2\u8FC7\u671F / \u5373\u5C06\u5230\u671F(\u6309\u5355\u72EC\u63D0\u9192\u5929\u6570,\u672A\u8BBE\u7F6E\u5219\u8DDF\u968F\u5168\u5C40)/ \u6B63\u5E38
     function statusOf(d) {
       const n = daysLeft(d.expiresAt);
       const limit = d.warnDays > 0 ? d.warnDays : CFG.warnDays;
@@ -651,7 +683,6 @@ function renderApp(cfg) {
       if (n <= limit) return { n, cls: 'warn', label: n === 0 ? '\u4ECA\u5929\u5230\u671F' : n + ' \u5929\u540E\u5230\u671F' };
       return { n, cls: 'ok', label: '\u5269 ' + n + ' \u5929' };
     }
-    // \u517C\u5BB9\u65E7\u8BB0\u5F55\u91CC\u7684\u5E26\u62EC\u53F7\u6CE8\u518C\u5546\u540D\u4E0E\u5DF2\u79FB\u51FA\u4E0B\u62C9\u7684\u5386\u53F2\u6CE8\u518C\u5546
     const REGISTRAR_ALIASES = { '\u963F\u91CC\u4E91(\u4E07\u7F51)': '\u963F\u91CC\u4E91', '\u817E\u8BAF\u4E91(DNSPod)': '\u817E\u8BAF\u4E91' };
     const LEGACY_REGISTRARS = {
       'GoDaddy': 'https://account.godaddy.com/products',
@@ -667,7 +698,6 @@ function renderApp(cfg) {
       return 'https://www.bing.com/search?q=' + encodeURIComponent((d.registrar || '') + ' \u57DF\u540D\u7EED\u671F ' + d.domain);
     }
 
-    // \u4F1A\u8BDD\u5931\u6548\u65F6\u56DE\u5230\u767B\u5F55\u9875
     async function api(path, opts) {
       const res = await fetch(path, opts);
       if (res.status === 401) { location.href = '/login'; throw new Error('\u672A\u767B\u5F55'); }
@@ -676,16 +706,17 @@ function renderApp(cfg) {
       return data;
     }
 
-    // ---------- \u7B5B\u9009\u8054\u52A8 ----------
     function setView(v) {
       view = v;
       document.querySelectorAll('.segmented[data-view-group] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
       renderTable();
     }
 
-    // ---------- \u4E3B\u6846\u67B6 ----------
     function render() {
       const meta = 'KV \u5B58\u50A8 \xB7 \u63D0\u524D ' + CFG.warnDays + ' \u5929\u63D0\u9192 \xB7 ' + esc(CFG.timezone);
+      const updateBadge = updateInfo && updateInfo.updateAvailable && updateInfo.latest
+        ? \`<a class="update-badge" id="updateBadge" href="\${esc(updateInfo.latest.url || CFG.repoUrl)}" target="_blank" rel="noopener" title="\u53D1\u73B0\u65B0\u7248\u672C\uFF1A\${esc(updateInfo.latest.tag || updateInfo.latest.title || updateInfo.latest.publishedAt)}\uFF0C\u70B9\u51FB\u67E5\u770B">\u65B0\u7248\u672C</a>\`
+        : '<a class="update-badge" id="updateBadge" target="_blank" rel="noopener" hidden></a>';
       const filterSeg = [['all', '\u5168\u90E8'], ['warn', '\u5373\u5C06\u5230\u671F'], ['expired', '\u5DF2\u8FC7\u671F']]
         .map(([v, label]) => \`<button type="button" data-view="\${v}" aria-pressed="\${view === v}">\${label}<span class="seg-count num" data-count="\${v}">0</span></button>\`).join('');
       const sortMenuHtml = SORT_OPTIONS
@@ -698,6 +729,8 @@ function renderApp(cfg) {
               <button class="icon-btn theme-btn" type="button" id="themeToggle" aria-label="\u5207\u6362\u6DF1\u8272/\u6D45\u8272\u6A21\u5F0F" title="\u5207\u6362\u6DF1\u8272/\u6D45\u8272\u6A21\u5F0F">\${ICONS.moon}</button>
               <div class="toolbar-right">
                 <span class="toolbar-meta">\${meta}</span>
+                \${updateBadge}
+                <a class="icon-btn repo-btn" href="\${esc(CFG.repoUrl)}" target="_blank" rel="noopener" aria-label="GitHub \u4ED3\u5E93" title="GitHub \u4ED3\u5E93">\${ICONS.github}</a>
                 <div class="account-pill">
                   <span class="avatar" role="img" title="\${esc(CFG.username)}" aria-label="\u5F53\u524D\u8D26\u53F7\uFF1A\${esc(CFG.username)}">\${ICONS.user}</span>
                   <button class="logout-btn" type="button" id="logout" title="\u9000\u51FA\u767B\u5F55">\u9000\u51FA</button>
@@ -709,7 +742,12 @@ function renderApp(cfg) {
             <div class="content-inner">
               <div class="title-row">
                 <h1>\u57DF\u540D</h1>
-                <button class="btn btn--prominent" type="button" onclick="openForm(null)" title="\u65B0\u589E\u57DF\u540D">\${ICONS.plus}\u65B0\u589E</button>
+                <div class="title-actions">
+                  <button class="btn btn--tinted" type="button" id="exportBtn" title="\u5BFC\u51FA JSON \u5907\u4EFD">\u5BFC\u51FA</button>
+                  <button class="btn btn--tinted" type="button" id="importBtn" title="\u4ECE JSON \u5907\u4EFD\u5BFC\u5165">\u5BFC\u5165</button>
+                  <button class="btn btn--prominent" type="button" onclick="openForm(null)" title="\u65B0\u589E\u57DF\u540D">\${ICONS.plus}\u65B0\u589E</button>
+                </div>
+                <input type="file" id="importFile" accept="application/json,.json" hidden>
               </div>
               <div class="controls">
                 <div class="controls-left">
@@ -737,6 +775,38 @@ function renderApp(cfg) {
         await fetch('/api/logout', { method: 'POST' });
         location.href = '/login';
       };
+      document.getElementById('exportBtn').onclick = exportBackup;
+      const importFile = document.getElementById('importFile');
+      document.getElementById('importBtn').onclick = () => {
+        importFile.value = '';
+        importFile.click();
+      };
+      importFile.addEventListener('change', async () => {
+        const file = importFile.files && importFile.files[0];
+        if (!file) return;
+        try {
+          if (file.size > 2 * 1024 * 1024) throw new Error('\u5BFC\u5165\u6587\u4EF6\u8FC7\u5927\uFF08\u6700\u5927 2 MB\uFF09');
+          let data;
+          try {
+            data = JSON.parse(await file.text());
+          } catch (e) {
+            throw new Error('\u6587\u4EF6\u4E0D\u662F\u6709\u6548\u7684 JSON');
+          }
+          const payload = Array.isArray(data) ? { domains: data } : data && Array.isArray(data.domains) ? { domains: data.domains } : null;
+          if (!payload) throw new Error('\u5BFC\u5165\u6587\u4EF6\u683C\u5F0F\u4E0D\u6B63\u786E\uFF0C\u5E94\u4E3A { "domains": [...] }');
+          const res = await api('/api/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          alert('\u5BFC\u5165\u5B8C\u6210\uFF1A\u65B0\u589E ' + res.created + ' \u6761\uFF0C\u66F4\u65B0 ' + res.updated + ' \u6761');
+          await load();
+        } catch (e) {
+          alert(e.message);
+        } finally {
+          importFile.value = '';
+        }
+      });
       document.querySelector('.segmented[data-view-group]').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-view]');
         if (btn) setView(btn.dataset.view);
@@ -798,7 +868,6 @@ function renderApp(cfg) {
       renderTable();
     }
 
-    // ---------- \u6DF1\u6D45\u8272\u4E3B\u9898 ----------
     function effectiveTheme() {
       const t = document.documentElement.dataset.theme;
       if (t === 'light' || t === 'dark') return t;
@@ -824,7 +893,6 @@ function renderApp(cfg) {
       }
     }
 
-    // \u53EA\u91CD\u7ED8\u5217\u8868\u4E0E\u8BA1\u6570,\u641C\u7D22\u6846\u3001\u7B5B\u9009\u4E0E\u9875\u5934\u4FDD\u6301\u4E0D\u52A8
     function renderTable() {
       const stats = domains.map(statusOf);
       const count = { all: domains.length, ok: 0, warn: 0, expired: 0 };
@@ -898,7 +966,6 @@ function renderApp(cfg) {
       }
     }
 
-    // ---------- \u65B0\u589E/\u7F16\u8F91 Sheet ----------
     window.openForm = function(id) {
       editing = id;
       const d = id ? domains.find(x => x.id === id) : { domain:'', registrar:'', registrarUrl:'', registeredAt:'', expiresAt:'', warnDays:0, notes:'' };
@@ -928,7 +995,7 @@ function renderApp(cfg) {
             \${[[30, '30 \u5929'], [60, '60 \u5929'], [90, '90 \u5929'], [180, '180 \u5929'], [365, '365 \u5929'], [730, '2 \u5E74'], [1825, '5 \u5E74'], [3650, '10 \u5E74']].map(([n, label]) => \`<option value="\${n}" \${d.warnDays === n ? 'selected' : ''}>\${label}</option>\`).join('')}
           </select>\${ICONS.chevronDown}</div>
         </div>
-        <div class="field"><label class="field-label" for="f-notes">\u5907\u6CE8\uFF08\u9009\u586B\uFF09</label><textarea class="textarea" id="f-notes">\${esc(d.notes)}</textarea></div>
+        <div class="field"><label class="field-label" for="f-notes">\u5907\u6CE8\uFF08\u9009\u586B\uFF09</label><textarea class="textarea" id="f-notes" maxlength="500">\${esc(d.notes)}</textarea></div>
         <div class="err" id="formErr" role="alert"></div>
         </div>
         <div class="sheet-foot">
@@ -980,12 +1047,42 @@ function renderApp(cfg) {
       catch (e) { alert(e.message); }
     };
 
+    async function checkUpdate() {
+      try {
+        const data = await api('/api/version');
+        if (!data || !data.updateAvailable || !data.latest) return;
+        updateInfo = data;
+        const badge = document.getElementById('updateBadge');
+        if (!badge) return;
+        badge.href = data.latest.url || CFG.repoUrl;
+        badge.title = '\u53D1\u73B0\u65B0\u7248\u672C\uFF1A' + (data.latest.tag || data.latest.title || data.latest.publishedAt) + '\uFF0C\u70B9\u51FB\u67E5\u770B';
+        badge.textContent = '\u65B0\u7248\u672C';
+        badge.hidden = false;
+      } catch (e) {}
+    }
+
     async function load() {
       domains = (await api('/api/domains')).domains;
       render();
     }
 
-    // \u7EDF\u4E00\u7684\u70B9\u51FB\u5206\u53D1:\u5173\u95ED\u5F39\u7A97\u906E\u7F69\u3001\u5173\u95ED\u6392\u5E8F\u83DC\u5355
+    async function exportBackup() {
+      try {
+        const data = await api('/api/export');
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'domain-tracker-' + todayStr() + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
     document.addEventListener('click', (e) => {
       if (e.target.id === 'overlay') closeForm();
       if (!e.target.closest('#sortWrap')) closeSortMenu();
@@ -996,13 +1093,13 @@ function renderApp(cfg) {
       if (overlay && overlay.classList.contains('show')) closeForm();
       closeSortMenu();
     });
-    // \u672A\u624B\u52A8\u6307\u5B9A\u4E3B\u9898\u65F6,\u8DDF\u968F\u7CFB\u7EDF\u5916\u89C2\u53D8\u5316\u540C\u6B65\u56FE\u6807
     const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
     if (themeMedia.addEventListener) {
       themeMedia.addEventListener('change', () => {
         if (!document.documentElement.dataset.theme) syncThemeButton();
       });
     }
+    checkUpdate();
     load().catch(e => {
       app.innerHTML = '<div class="screen"><div class="content-inner"><div class="list"><div class="list-empty"><div class="list-empty-icon" aria-hidden="true">' + ICONS.globe + '</div><h2>\u52A0\u8F7D\u5931\u8D25</h2><p>' + esc(e.message) + '</p></div></div></div></div>';
     });
@@ -1172,6 +1269,9 @@ npx wrangler secret put AUTH_PASSWORD</code></pre>
   </div>`);
 }
 
+// src/build-info.js
+var BUILD_TIME = true ? "2026-12-30T12:34:46.592Z" : "";
+
 // src/auth.js
 var SESSION_COOKIE = "dt_session";
 var SESSION_DAYS = 7;
@@ -1182,7 +1282,9 @@ function getCredentials(env) {
   const legacy = String(env.ADMIN ?? "");
   const username = env.AUTH_USERNAME || (legacy ? "admin" : "");
   const password = env.AUTH_PASSWORD || legacy;
-  return username && password ? { username, password } : null;
+  if (!username || !password) return null;
+  const sessionSecret = typeof env.SESSION_SECRET === "string" ? env.SESSION_SECRET.trim() : "";
+  return { username, password, sessionSecret };
 }
 function same(a, b) {
   if (a.length !== b.length) return false;
@@ -1198,7 +1300,8 @@ async function checkLogin(cred, username, password) {
   return same(expected, actual);
 }
 async function sign(cred, body) {
-  const seed = await crypto.subtle.digest("SHA-256", encoder.encode("domain-tracker:" + cred.username + "\n" + cred.password));
+  const seedText = cred.sessionSecret ? "domain-tracker:session:" + cred.sessionSecret + "\n" + cred.username + "\n" + cred.password : "domain-tracker:" + cred.username + "\n" + cred.password;
+  const seed = await crypto.subtle.digest("SHA-256", encoder.encode(seedText));
   const key = await crypto.subtle.importKey("raw", seed, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(body)));
 }
@@ -1231,42 +1334,135 @@ function clearCookie() {
 }
 
 // src/index.js
-/*!
- * domain-tracker — 单文件 Cloudflare Worker(由 esbuild 从 src/ 打包成根目录 _worker.js)
- *
- * 账号密码通过环境变量关联,不写死在代码里:
- *   AUTH_USERNAME  登录账号
- *   AUTH_PASSWORD  登录密码(线上请设为 Secret)
- * 本地开发在项目根目录 .dev.vars 中设置;线上在 Worker/Pages 的「设置 → 变量和机密」中设置,
- * 或执行 npx wrangler secret put AUTH_USERNAME / AUTH_PASSWORD。
- * 其他变量: EXPIRE_WARN_DAYS(默认 90)、TIMEZONE;绑定: KV(兼容 DOMAINS_KV)。
- * 兼容简写:只设置 ADMIN 时相当于 AUTH_PASSWORD(账号默认 admin)。
- */
+var SECURITY_HEADERS = {
+  "Cache-Control": "no-store",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+};
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...headers }
+    headers: { "Content-Type": "application/json; charset=utf-8", ...SECURITY_HEADERS, ...headers }
   });
 }
-var html = (body, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
-var redirect = (to) => new Response(null, { status: 302, headers: { Location: to } });
+var html = (body, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
+var redirect = (to) => new Response(null, { status: 302, headers: { Location: to, ...SECURITY_HEADERS } });
 function nowISO() {
   return (/* @__PURE__ */ new Date()).toISOString();
 }
 var DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
 var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function isValidDate(value) {
+  if (!DATE_RE.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < 1900 || year > 9999) return false;
+  const date = /* @__PURE__ */ new Date(value + "T00:00:00Z");
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+var LOGIN_MAX_FAILURES = 5;
+var LOGIN_WINDOW_SECONDS = 15 * 60;
+function loginLimitKey(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  return new Request("https://domain-tracker.internal/login-limit/" + encodeURIComponent(ip));
+}
+async function readLoginFailures(request) {
+  if (typeof caches === "undefined" || !caches.default) return 0;
+  try {
+    const res = await caches.default.match(loginLimitKey(request));
+    if (!res) return 0;
+    const data = await res.json().catch(() => null);
+    const n = Number(data && data.failures);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch (err) {
+    return 0;
+  }
+}
+async function writeLoginFailures(request, failures) {
+  if (typeof caches === "undefined" || !caches.default) return;
+  try {
+    const key = loginLimitKey(request);
+    if (failures <= 0) {
+      await caches.default.delete(key);
+      return;
+    }
+    await caches.default.put(key, new Response(JSON.stringify({ failures }), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "max-age=" + LOGIN_WINDOW_SECONDS
+      }
+    }));
+  } catch (err) {
+  }
+}
+var VERSION_CACHE_SECONDS = 30 * 60;
+async function fetchLatestRepoVersion() {
+  const cacheKey = new Request("https://domain-tracker.internal/github-latest");
+  const hasCache = typeof caches !== "undefined" && caches.default;
+  if (hasCache) {
+    try {
+      const cached = await caches.default.match(cacheKey);
+      if (cached) return await cached.json();
+    } catch (e) {
+    }
+  }
+  let latest = null;
+  const headers = { Accept: "application/vnd.github+json", "User-Agent": "domain-tracker" };
+  try {
+    const res = await fetch(REPO_API + "/commits?per_page=1", { headers });
+    if (res.ok) {
+      const commits = await res.json();
+      const commit = Array.isArray(commits) ? commits[0] : null;
+      const info = commit && commit.commit;
+      const publishedAt = info && (info.committer && info.committer.date || info.author && info.author.date);
+      if (publishedAt) {
+        latest = {
+          type: "commit",
+          tag: "",
+          title: info.message ? String(info.message).split("\n")[0] : "",
+          publishedAt,
+          url: commit.html_url || REPO_URL
+        };
+      }
+    }
+  } catch (e) {
+  }
+  if (latest && hasCache) {
+    try {
+      await caches.default.put(cacheKey, new Response(JSON.stringify(latest), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + VERSION_CACHE_SECONDS }
+      }));
+    } catch (e) {
+    }
+  }
+  return latest;
+}
 function parseInput(body) {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F JSON \u5BF9\u8C61" };
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F JSON \u5BF9\u8C61" };
   const b = body;
   const domain = String(b.domain ?? "").trim().toLowerCase();
   if (!DOMAIN_RE.test(domain)) return { ok: false, error: "\u57DF\u540D\u683C\u5F0F\u4E0D\u6B63\u786E" };
   const registrar = String(b.registrar ?? "").trim();
+  if (registrar.length > 100) return { ok: false, error: "\u6CE8\u518C\u5546\u540D\u79F0\u4E0D\u80FD\u8D85\u8FC7 100 \u4E2A\u5B57\u7B26" };
   const registrarUrl = String(b.registrarUrl ?? "").trim();
-  if (registrarUrl && !/^https?:\/\//i.test(registrarUrl)) return { ok: false, error: "\u7EED\u671F\u5730\u5740\u5FC5\u987B\u4EE5 http(s):// \u5F00\u5934" };
+  if (registrarUrl) {
+    if (registrarUrl.length > 2048) return { ok: false, error: "\u7EED\u671F\u5730\u5740\u4E0D\u80FD\u8D85\u8FC7 2048 \u4E2A\u5B57\u7B26" };
+    let parsedUrl = null;
+    try {
+      parsedUrl = new URL(registrarUrl);
+    } catch (e) {
+      return { ok: false, error: "\u7EED\u671F\u5730\u5740\u683C\u5F0F\u4E0D\u6B63\u786E" };
+    }
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+      return { ok: false, error: "\u7EED\u671F\u5730\u5740\u5FC5\u987B\u4EE5 http(s):// \u5F00\u5934" };
+    }
+  }
   const registeredAt = String(b.registeredAt ?? "").trim();
   const expiresAt = String(b.expiresAt ?? "").trim();
-  if (!DATE_RE.test(registeredAt) || !DATE_RE.test(expiresAt)) {
-    return { ok: false, error: "\u6CE8\u518C\u65F6\u95F4/\u5230\u671F\u65F6\u95F4\u683C\u5F0F\u5FC5\u987B\u4E3A YYYY-MM-DD" };
+  if (!isValidDate(registeredAt) || !isValidDate(expiresAt)) {
+    return { ok: false, error: "\u6CE8\u518C\u65F6\u95F4/\u5230\u671F\u65F6\u95F4\u5FC5\u987B\u662F\u6709\u6548\u65E5\u671F\uFF08YYYY-MM-DD\uFF09" };
   }
   if (expiresAt < registeredAt) return { ok: false, error: "\u5230\u671F\u65F6\u95F4\u4E0D\u80FD\u65E9\u4E8E\u6CE8\u518C\u65F6\u95F4" };
   const rawWarn = Number(b.warnDays ?? 0);
@@ -1294,8 +1490,16 @@ var index_default = {
       return isApi ? json({ error: "\u672A\u7ED1\u5B9A KV \u547D\u540D\u7A7A\u95F4,\u8BF7\u5728 Worker \u8BBE\u7F6E \u2192 \u7ED1\u5B9A \u4E2D\u6DFB\u52A0 KV,\u53D8\u91CF\u540D\u586B DOMAINS_KV \u6216 KV" }, 503) : html(renderKvSetup(), 503);
     }
     if (url.pathname === "/api/login" && request.method === "POST") {
+      const failures = await readLoginFailures(request);
+      if (failures >= LOGIN_MAX_FAILURES) {
+        return json({ error: "\u5C1D\u8BD5\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" }, 429, { "Retry-After": String(LOGIN_WINDOW_SECONDS) });
+      }
       const body = await request.json().catch(() => ({})) ?? {};
-      if (!await checkLogin(cred, body.username, body.password)) return json({ error: "\u8D26\u53F7\u6216\u5BC6\u7801\u9519\u8BEF" }, 401);
+      if (!await checkLogin(cred, body.username, body.password)) {
+        await writeLoginFailures(request, failures + 1);
+        return json({ error: "\u8D26\u53F7\u6216\u5BC6\u7801\u9519\u8BEF" }, 401);
+      }
+      await writeLoginFailures(request, 0);
       return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(await createSession(cred)) });
     }
     if (url.pathname === "/api/logout" && request.method === "POST") {
@@ -1322,6 +1526,39 @@ var index_default = {
       if (url.pathname === "/api/domains" && request.method === "GET") {
         return json({ domains: await storage.list() });
       }
+      if (url.pathname === "/api/version" && request.method === "GET") {
+        const buildTimestamp = Date.parse(BUILD_TIME);
+        const latest = await fetchLatestRepoVersion();
+        const latestTimestamp = latest ? Date.parse(latest.publishedAt) : NaN;
+        const updateAvailable = Number.isFinite(buildTimestamp) && Number.isFinite(latestTimestamp) && latestTimestamp > buildTimestamp;
+        return json({
+          buildAt: BUILD_TIME,
+          buildTimestamp: Number.isFinite(buildTimestamp) ? buildTimestamp : null,
+          latest,
+          updateAvailable
+        });
+      }
+      if (url.pathname === "/api/export" && request.method === "GET") {
+        return json(
+          { version: 1, exportedAt: nowISO(), domains: await storage.list() },
+          200,
+          { "Content-Disposition": 'attachment; filename="domain-tracker-backup.json"' }
+        );
+      }
+      if (url.pathname === "/api/import" && request.method === "POST") {
+        const body = await request.json().catch(() => null);
+        const rawList = Array.isArray(body) ? body : body && Array.isArray(body.domains) ? body.domains : null;
+        if (!rawList) return json({ error: "\u5BFC\u5165\u5185\u5BB9\u683C\u5F0F\u4E0D\u6B63\u786E\uFF0C\u5E94\u4E3A { domains: [...] } \u6216\u6570\u7EC4" }, 400);
+        if (rawList.length > 2e3) return json({ error: "\u5355\u6B21\u6700\u591A\u5BFC\u5165 2000 \u6761\u8BB0\u5F55" }, 400);
+        const inputs = [];
+        for (let i = 0; i < rawList.length; i++) {
+          const parsed = parseInput(rawList[i]);
+          if (!parsed.ok) return json({ error: `\u7B2C ${i + 1} \u6761\u8BB0\u5F55\u65E0\u6548\uFF1A${parsed.error}` }, 400);
+          inputs.push(parsed.input);
+        }
+        const result = await storage.importMany(inputs, nowISO());
+        return json({ ok: true, ...result });
+      }
       if (url.pathname === "/api/domains" && request.method === "POST") {
         const parsed = parseInput(await request.json().catch(() => null));
         if (!parsed.ok) return json({ error: parsed.error }, 400);
@@ -1341,6 +1578,7 @@ var index_default = {
       }
       return json({ error: "Not Found" }, 404);
     } catch (err) {
+      if (err && err.code === "DOMAIN_EXISTS") return json({ error: err.message }, 409);
       console.error(err);
       return json({ error: "\u670D\u52A1\u5668\u5185\u90E8\u9519\u8BEF,\u8BF7\u68C0\u67E5 KV \u7ED1\u5B9A DOMAINS_KV \u4E0E\u53D8\u91CF\u914D\u7F6E" }, 500);
     }

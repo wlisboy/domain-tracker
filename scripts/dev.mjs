@@ -1,8 +1,8 @@
-// 开发模式:监听 src/ 变化实时打包 _worker.js,同时启动 wrangler dev。
-// 用法: npm run dev [-- --port 8787]
 import { context } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
+const buildTime = new Date().toISOString();
 
 const ctx = await context({
   entryPoints: ['src/index.js'],
@@ -11,6 +11,8 @@ const ctx = await context({
   target: 'es2022',
   legalComments: 'inline',
   outfile: '_worker.js',
+  define: { __BUILD_TIME__: JSON.stringify(buildTime) },
+  banner: { js: '// build: ' + buildTime },
 });
 await ctx.watch();
 

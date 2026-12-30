@@ -1,4 +1,3 @@
-// 登录页,以及未配置登录账号时的提示页
 import { BASE_CSS, ICONS } from './ui.js';
 
 const GLOBE_ICON =

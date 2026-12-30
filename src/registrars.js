@@ -1,5 +1,3 @@
-// 常用域名商预设:名称 → 续期入口
-// 未列出的注册商可选"自定义"填写名称,续期链接走搜索兜底
 export const REGISTRARS = {
   'Cloudflare': 'https://dash.cloudflare.com/?to=/:account/domains',
   'Spaceship': 'https://www.spaceship.com/',

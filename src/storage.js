@@ -1,10 +1,5 @@
-// 存储层:Cloudflare KV,单 key 整读整写,适合域名数量较少的场景。
-// 绑定名兼容 DOMAINS_KV(推荐)与 KV(edgetunnel 风格的简写)。
-// 列表统一按到期时间升序、同日期按域名升序。
-
 export const KV_KEY = 'domains:index';
 
-/** 取 KV 绑定:优先 DOMAINS_KV,兼容常见简写 KV */
 export function getKV(env) {
   return env.DOMAINS_KV ?? env.KV ?? null;
 }
@@ -16,7 +11,9 @@ export class KVStorage {
 
   async readAll() {
     const raw = await this.kv.get(KV_KEY, 'json');
-    return Array.isArray(raw) ? raw : [];
+    if (raw === null || raw === undefined) return [];
+    if (!Array.isArray(raw)) throw new Error('KV 数据格式异常：domains:index 不是数组');
+    return raw;
   }
 
   async writeAll(records) {
@@ -31,6 +28,11 @@ export class KVStorage {
 
   async create(input, id, now) {
     const records = await this.readAll();
+    if (records.some((r) => String(r.domain ?? '').toLowerCase() === input.domain.toLowerCase())) {
+      const err = new Error('该域名已存在');
+      err.code = 'DOMAIN_EXISTS';
+      throw err;
+    }
     const record = { id, ...input, createdAt: now, updatedAt: now };
     records.push(record);
     await this.writeAll(records);
@@ -41,6 +43,11 @@ export class KVStorage {
     const records = await this.readAll();
     const idx = records.findIndex((r) => r.id === id);
     if (idx === -1) return null;
+    if (records.some((r) => r.id !== id && String(r.domain ?? '').toLowerCase() === input.domain.toLowerCase())) {
+      const err = new Error('该域名已存在');
+      err.code = 'DOMAIN_EXISTS';
+      throw err;
+    }
     const record = {
       ...records[idx],
       ...input,
@@ -60,13 +67,36 @@ export class KVStorage {
     await this.writeAll(next);
     return true;
   }
+
+  async importMany(inputs, now) {
+    if (!inputs.length) return { created: 0, updated: 0, total: 0 };
+    const records = await this.readAll();
+    const indexByDomain = new Map();
+    records.forEach((r, i) => indexByDomain.set(String(r.domain ?? '').toLowerCase(), i));
+    let created = 0;
+    let updated = 0;
+    for (const input of inputs) {
+      const key = input.domain.toLowerCase();
+      const idx = indexByDomain.get(key);
+      if (idx === undefined) {
+        records.push({ id: crypto.randomUUID(), ...input, createdAt: now, updatedAt: now });
+        indexByDomain.set(key, records.length - 1);
+        created++;
+      } else {
+        const existing = records[idx];
+        records[idx] = { ...existing, ...input, id: existing.id, createdAt: existing.createdAt, updatedAt: now };
+        updated++;
+      }
+    }
+    await this.writeAll(records);
+    return { created, updated, total: inputs.length };
+  }
 }
 
 export function getStorage(env) {
   return new KVStorage(getKV(env));
 }
 
-// ============ 设置(来自环境变量) ============
 export function isValidTimezone(tz) {
   if (typeof tz !== 'string' || !tz.trim()) return false;
   try {
@@ -77,7 +107,6 @@ export function isValidTimezone(tz) {
   }
 }
 
-/** 默认设置:提醒天数取 EXPIRE_WARN_DAYS(默认 90 天),时区取 TIMEZONE(默认 Asia/Shanghai) */
 export function getDefaultSettings(env) {
   const timezone = env.TIMEZONE && isValidTimezone(env.TIMEZONE) ? env.TIMEZONE : 'Asia/Shanghai';
   const n = parseInt(env.EXPIRE_WARN_DAYS ?? '90', 10);

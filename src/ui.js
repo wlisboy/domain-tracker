@@ -1,13 +1,9 @@
-// 管理页面(登录后才能进入):顶部工具栏 + 概览 + 分组列表 + 表单 Sheet。
-// 设计遵循 Apple HIG(web-build 轨道):系统语义色与字体栈、分组列表、分段控件、强制对比度与减弱动态效果。
-// 布局为固定设计(宽屏居中、窄屏自适应);暗色外观跟随系统。
-
 import { CUSTOM_REGISTRAR } from './registrars.js';
+import { REPO_URL } from './repo.js';
 
 export const BRAND_HTML =
   '<span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 3.6 9 14 14 0 0 1-3.6 9 14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg></span><span class="brand-name">Domain Tracker</span>';
 
-// lucide 风格内联图标(线性图标,线宽与相邻文字匹配)
 export const ICONS = {
   user: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5V21H4v-.5z"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.25" fill="currentColor" stroke="none"/><path d="M12 2v2.2"/><path d="M12 19.8V22"/><path d="M2 12h2.2"/><path d="M19.8 12H22"/><path d="m4.7 4.7 1.6 1.6"/><path d="m17.7 17.7 1.6 1.6"/><path d="m4.7 19.3 1.6-1.6"/><path d="m17.7 6.3 1.6-1.6"/></svg>',
@@ -22,17 +18,15 @@ export const ICONS = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
   chevronDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
   globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 3.6 9 14 14 0 0 1-3.6 9 14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg>',
+  github: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.18-1.49 3.14-1.18 3.14-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A10.52 10.52 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>',
 };
 
-// 各页面共用的基础样式:系统语义色令牌、字体刻度、按钮、输入控件、焦点与无障碍
 export const BASE_CSS = `
 :root {
   color-scheme: light dark;
 
-  /* 背景:暖纸感分组底色 + 卡片面(参考 status.owo.nz) */
   --bg: #f5f4f1; --bg-2: #ebe8e2; --bg-grouped: #f5f4f1; --bg-cell: #fdfcfa; --bg-elevated: #fdfcfa;
 
-  /* 文本 */
   --label: #262523;
   --label-2: #68635c;
   --label-3: #948e85;
@@ -42,14 +36,12 @@ export const BASE_CSS = `
   --border: rgba(38, 37, 35, 0.11);
   --border-strong: rgba(38, 37, 35, 0.22);
 
-  /* 填充 */
   --fill: rgba(38, 37, 35, 0.08);
   --fill-2: rgba(38, 37, 35, 0.05);
   --switch-off: #e6e2dc;
   --segment-selected: #fdfcfa;
   --segment-track: #ebe8e2;
 
-  /* 强调与状态:陶土色 + 自然状态色 */
   --accent: #c8623f;
   --accent-soft: rgba(200, 98, 63, 0.12);
   --accent-fill: #262523;
@@ -61,7 +53,6 @@ export const BASE_CSS = `
   --orange: #8a5f14;
   --gray: #8f8a83;
 
-  /* 圆角与间距 */
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -69,7 +60,6 @@ export const BASE_CSS = `
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px;
 
-  /* 字体与文字刻度 */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, "Helvetica Neue", "Microsoft YaHei", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", monospace;
   --text-large-title: 1.5rem;
@@ -82,12 +72,10 @@ export const BASE_CSS = `
   --text-caption-1: 0.6875rem;
   --text-caption-2: 0.625rem;
 
-  /* 阴影 */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 28px -22px rgba(0, 0, 0, 0.18);
   --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.14);
 
-  /* 动效 */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-base: 0.35s;
   --dur-fast: 0.15s;
@@ -125,7 +113,6 @@ export const BASE_CSS = `
   }
 }
 
-/* 手动切换:浅色 / 深色(顶栏按钮写入 data-theme) */
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -158,7 +145,6 @@ export const BASE_CSS = `
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-/* ---------- 基础 ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; font-size: 100%; background: var(--bg-grouped); }
 body {
@@ -189,7 +175,6 @@ button { -webkit-tap-highlight-color: transparent; }
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
-/* ---------- 按钮 ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; min-width: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-sm);
@@ -220,7 +205,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .icon-btn:hover { background: var(--fill-2); color: var(--label); }
 .icon-btn:active { background: var(--fill); }
 
-/* ---------- 分段控件 ---------- */
 .segmented {
   display: inline-flex; padding: 2px; border-radius: 9px; background: var(--segment-track); gap: 2px;
 }
@@ -231,7 +215,6 @@ button { -webkit-tap-highlight-color: transparent; }
   line-height: 1; font-weight: 500; cursor: pointer; white-space: nowrap;
   transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
 }
-/* 把可点区域向外扩到约 44px 高,不改变视觉尺寸 */
 .segmented button::before { content: ""; position: absolute; inset: -7px 0; }
 .segmented button:hover { color: var(--label); }
 .segmented button[aria-pressed="true"] {
@@ -241,7 +224,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .seg-count { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--label-2); }
 .segmented button[aria-pressed="true"] .seg-count { color: var(--accent-text); }
 
-/* ---------- 表单控件 ---------- */
 .field { margin-bottom: 14px; }
 .field-label { display: block; margin-bottom: 5px; font-size: var(--text-footnote); line-height: 17px; font-weight: 500; color: var(--label-2); }
 .input, .select, .textarea {
@@ -263,7 +245,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .row2 .field { flex: 1; min-width: 0; }
 .err { color: var(--red-text); font-size: var(--text-footnote); line-height: 17px; min-height: 17px; margin-top: -4px; }
 
-/* ---------- 无障碍偏好 ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
@@ -283,7 +264,6 @@ const APP_CSS = `
 
 .app { min-height: 100vh; min-height: 100dvh; }
 
-/* ---------- 顶部工具栏 ---------- */
 .toolbar {
   position: sticky; top: 0; z-index: 40;
   padding-top: env(safe-area-inset-top);
@@ -303,6 +283,17 @@ const APP_CSS = `
 .toolbar-meta { font-family: var(--font-mono); font-size: 11px; line-height: 16px; letter-spacing: 0.01em; color: var(--label-2); white-space: nowrap; }
 .theme-btn { width: 32px; height: 32px; border-radius: 50%; flex: none; }
 .theme-btn svg { width: 17px; height: 17px; }
+.repo-btn { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+.repo-btn svg { width: 17px; height: 17px; }
+.update-badge {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; flex: none;
+  border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text);
+  font-family: var(--font); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap;
+  transition: background-color var(--dur-fast) ease-out;
+}
+.update-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.update-badge:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.update-badge[hidden] { display: none; }
 .account-pill {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 3px;
   flex: none; border-radius: var(--radius-pill); background: var(--bg-cell);
@@ -322,7 +313,6 @@ const APP_CSS = `
 .logout-btn::before { content: ""; position: absolute; inset: -8px -6px; }
 .logout-btn:hover { color: var(--label); }
 
-/* ---------- 页面 ---------- */
 .screen {
   max-width: calc(var(--page-max) + 32px); margin: 0 auto;
   padding: 22px max(16px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -332,8 +322,8 @@ const APP_CSS = `
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 2px 0 18px; }
 .title-row h1 { font-size: var(--text-large-title); line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--label); }
 .title-row .btn { flex: none; }
+.title-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; flex-wrap: wrap; }
 
-/* ---------- 搜索与筛选 ---------- */
 .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .search { position: relative; flex: 0 0 280px; width: 280px; max-width: 280px; min-width: 0; }
 .search > svg { position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--label-2); pointer-events: none; }
@@ -405,7 +395,6 @@ const APP_CSS = `
 }
 .view-toggle svg { width: 16px; height: 16px; }
 
-/* ---------- 分组列表 ---------- */
 .list { background: var(--bg-cell); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden; }
 .list-row {
   position: relative; display: flex; flex-wrap: wrap; align-items: center;
@@ -437,7 +426,6 @@ const APP_CSS = `
 .list-empty h2 { font-size: var(--text-headline); line-height: 20px; font-weight: 600; color: var(--label); }
 .list-empty p { margin-top: 4px; font-size: var(--text-subhead); line-height: 19px; color: var(--label-2); }
 
-/* ---------- 卡片布局 ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .domain-card {
   display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 8px;
@@ -457,7 +445,6 @@ const APP_CSS = `
 .card-meta-row .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .card-actions { display: flex; align-items: center; justify-content: flex-end; margin: 0 -4px 0 0; padding-top: 2px; border-top: 1px solid var(--border); }
 
-/* ---------- 表单 Sheet(窄屏底部弹出,宽屏居中面板) ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center;
   padding: var(--space-6); background: rgba(20, 18, 16, 0.38);
@@ -479,13 +466,13 @@ const APP_CSS = `
 .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -24px; padding: 0 24px; }
 .sheet-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); flex: none; }
 
-/* ---------- 响应式:按宽度适配,不按设备 ---------- */
 @media (max-width: 520px) {
   .toolbar-meta { display: none; }
 }
 @media (max-width: 760px) {
   .toolbar-inner { gap: var(--space-2); }
   .theme-btn { width: 36px; height: 36px; }
+  .repo-btn { width: 36px; height: 36px; }
   .screen { padding-top: 16px; }
   .title-row { margin-bottom: 14px; }
   .title-row h1 { font-size: 1.25rem; line-height: 28px; }
@@ -493,7 +480,6 @@ const APP_CSS = `
   .controls-left { width: 100%; }
   .controls-right { width: 100%; margin-left: 0; flex-wrap: wrap; gap: 8px; }
   .search { flex: 1 1 100%; width: 100%; max-width: none; min-width: 0; }
-  /* iOS 输入框字号小于 16px 会自动放大页面 */
   .search input, .input, .select, .textarea { font-size: 16px; }
   .controls .segmented { flex: 1 1 100%; display: flex; margin-left: 0; }
   .controls .segmented button { flex: 1; }
@@ -542,7 +528,7 @@ export function renderApp(cfg) {
   <script>window.ICONS = ${JSON.stringify(ICONS)};</script>
   <script>window.BRAND = ${JSON.stringify(BRAND_HTML)};</script>
   <script>window.CUSTOM = ${JSON.stringify(CUSTOM_REGISTRAR)};</script>
-  <script>window.CFG = ${JSON.stringify({ username: cfg.username, registrars: cfg.registrars, warnDays: cfg.warnDays, timezone: cfg.timezone })};</script>
+  <script>window.CFG = ${JSON.stringify({ username: cfg.username, registrars: cfg.registrars, warnDays: cfg.warnDays, timezone: cfg.timezone, repoUrl: REPO_URL })};</script>
   <script>
     const CFG = window.CFG;
     const ICONS = window.ICONS;
@@ -550,10 +536,11 @@ export function renderApp(cfg) {
     const app = document.getElementById('app');
     let domains = [];
     let editing = null;
-    let view = 'all';   // 筛选:all / warn / expired
-    let query = '';     // 搜索关键词
-    let sort = 'expiry-asc'; // 排序:expiry-asc / expiry-desc / domain-asc / registered-desc
-    let layout = 'list';     // 布局:list / card
+    let view = 'all';
+    let query = '';
+    let sort = 'expiry-asc';
+    let layout = 'list';
+    let updateInfo = null;
     const SORT_OPTIONS = [
       ['expiry-asc', '到期时间 近→远'],
       ['expiry-desc', '到期时间 远→近'],
@@ -576,7 +563,6 @@ export function renderApp(cfg) {
     function daysLeft(expiresAt) {
       return Math.round((new Date(expiresAt + 'T00:00:00Z') - new Date(todayStr() + 'T00:00:00Z')) / 86400000);
     }
-    // 状态:已过期 / 即将到期(按单独提醒天数,未设置则跟随全局)/ 正常
     function statusOf(d) {
       const n = daysLeft(d.expiresAt);
       const limit = d.warnDays > 0 ? d.warnDays : CFG.warnDays;
@@ -584,7 +570,6 @@ export function renderApp(cfg) {
       if (n <= limit) return { n, cls: 'warn', label: n === 0 ? '今天到期' : n + ' 天后到期' };
       return { n, cls: 'ok', label: '剩 ' + n + ' 天' };
     }
-    // 兼容旧记录里的带括号注册商名与已移出下拉的历史注册商
     const REGISTRAR_ALIASES = { '阿里云(万网)': '阿里云', '腾讯云(DNSPod)': '腾讯云' };
     const LEGACY_REGISTRARS = {
       'GoDaddy': 'https://account.godaddy.com/products',
@@ -600,7 +585,6 @@ export function renderApp(cfg) {
       return 'https://www.bing.com/search?q=' + encodeURIComponent((d.registrar || '') + ' 域名续期 ' + d.domain);
     }
 
-    // 会话失效时回到登录页
     async function api(path, opts) {
       const res = await fetch(path, opts);
       if (res.status === 401) { location.href = '/login'; throw new Error('未登录'); }
@@ -609,16 +593,17 @@ export function renderApp(cfg) {
       return data;
     }
 
-    // ---------- 筛选联动 ----------
     function setView(v) {
       view = v;
       document.querySelectorAll('.segmented[data-view-group] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
       renderTable();
     }
 
-    // ---------- 主框架 ----------
     function render() {
       const meta = 'KV 存储 · 提前 ' + CFG.warnDays + ' 天提醒 · ' + esc(CFG.timezone);
+      const updateBadge = updateInfo && updateInfo.updateAvailable && updateInfo.latest
+        ? \`<a class="update-badge" id="updateBadge" href="\${esc(updateInfo.latest.url || CFG.repoUrl)}" target="_blank" rel="noopener" title="发现新版本：\${esc(updateInfo.latest.tag || updateInfo.latest.title || updateInfo.latest.publishedAt)}，点击查看">新版本</a>\`
+        : '<a class="update-badge" id="updateBadge" target="_blank" rel="noopener" hidden></a>';
       const filterSeg = [['all', '全部'], ['warn', '即将到期'], ['expired', '已过期']]
         .map(([v, label]) => \`<button type="button" data-view="\${v}" aria-pressed="\${view === v}">\${label}<span class="seg-count num" data-count="\${v}">0</span></button>\`).join('');
       const sortMenuHtml = SORT_OPTIONS
@@ -631,6 +616,8 @@ export function renderApp(cfg) {
               <button class="icon-btn theme-btn" type="button" id="themeToggle" aria-label="切换深色/浅色模式" title="切换深色/浅色模式">\${ICONS.moon}</button>
               <div class="toolbar-right">
                 <span class="toolbar-meta">\${meta}</span>
+                \${updateBadge}
+                <a class="icon-btn repo-btn" href="\${esc(CFG.repoUrl)}" target="_blank" rel="noopener" aria-label="GitHub 仓库" title="GitHub 仓库">\${ICONS.github}</a>
                 <div class="account-pill">
                   <span class="avatar" role="img" title="\${esc(CFG.username)}" aria-label="当前账号：\${esc(CFG.username)}">\${ICONS.user}</span>
                   <button class="logout-btn" type="button" id="logout" title="退出登录">退出</button>
@@ -642,7 +629,12 @@ export function renderApp(cfg) {
             <div class="content-inner">
               <div class="title-row">
                 <h1>域名</h1>
-                <button class="btn btn--prominent" type="button" onclick="openForm(null)" title="新增域名">\${ICONS.plus}新增</button>
+                <div class="title-actions">
+                  <button class="btn btn--tinted" type="button" id="exportBtn" title="导出 JSON 备份">导出</button>
+                  <button class="btn btn--tinted" type="button" id="importBtn" title="从 JSON 备份导入">导入</button>
+                  <button class="btn btn--prominent" type="button" onclick="openForm(null)" title="新增域名">\${ICONS.plus}新增</button>
+                </div>
+                <input type="file" id="importFile" accept="application/json,.json" hidden>
               </div>
               <div class="controls">
                 <div class="controls-left">
@@ -670,6 +662,38 @@ export function renderApp(cfg) {
         await fetch('/api/logout', { method: 'POST' });
         location.href = '/login';
       };
+      document.getElementById('exportBtn').onclick = exportBackup;
+      const importFile = document.getElementById('importFile');
+      document.getElementById('importBtn').onclick = () => {
+        importFile.value = '';
+        importFile.click();
+      };
+      importFile.addEventListener('change', async () => {
+        const file = importFile.files && importFile.files[0];
+        if (!file) return;
+        try {
+          if (file.size > 2 * 1024 * 1024) throw new Error('导入文件过大（最大 2 MB）');
+          let data;
+          try {
+            data = JSON.parse(await file.text());
+          } catch (e) {
+            throw new Error('文件不是有效的 JSON');
+          }
+          const payload = Array.isArray(data) ? { domains: data } : data && Array.isArray(data.domains) ? { domains: data.domains } : null;
+          if (!payload) throw new Error('导入文件格式不正确，应为 { "domains": [...] }');
+          const res = await api('/api/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          alert('导入完成：新增 ' + res.created + ' 条，更新 ' + res.updated + ' 条');
+          await load();
+        } catch (e) {
+          alert(e.message);
+        } finally {
+          importFile.value = '';
+        }
+      });
       document.querySelector('.segmented[data-view-group]').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-view]');
         if (btn) setView(btn.dataset.view);
@@ -731,7 +755,6 @@ export function renderApp(cfg) {
       renderTable();
     }
 
-    // ---------- 深浅色主题 ----------
     function effectiveTheme() {
       const t = document.documentElement.dataset.theme;
       if (t === 'light' || t === 'dark') return t;
@@ -757,7 +780,6 @@ export function renderApp(cfg) {
       }
     }
 
-    // 只重绘列表与计数,搜索框、筛选与页头保持不动
     function renderTable() {
       const stats = domains.map(statusOf);
       const count = { all: domains.length, ok: 0, warn: 0, expired: 0 };
@@ -831,7 +853,6 @@ export function renderApp(cfg) {
       }
     }
 
-    // ---------- 新增/编辑 Sheet ----------
     window.openForm = function(id) {
       editing = id;
       const d = id ? domains.find(x => x.id === id) : { domain:'', registrar:'', registrarUrl:'', registeredAt:'', expiresAt:'', warnDays:0, notes:'' };
@@ -861,7 +882,7 @@ export function renderApp(cfg) {
             \${[[30, '30 天'], [60, '60 天'], [90, '90 天'], [180, '180 天'], [365, '365 天'], [730, '2 年'], [1825, '5 年'], [3650, '10 年']].map(([n, label]) => \`<option value="\${n}" \${d.warnDays === n ? 'selected' : ''}>\${label}</option>\`).join('')}
           </select>\${ICONS.chevronDown}</div>
         </div>
-        <div class="field"><label class="field-label" for="f-notes">备注（选填）</label><textarea class="textarea" id="f-notes">\${esc(d.notes)}</textarea></div>
+        <div class="field"><label class="field-label" for="f-notes">备注（选填）</label><textarea class="textarea" id="f-notes" maxlength="500">\${esc(d.notes)}</textarea></div>
         <div class="err" id="formErr" role="alert"></div>
         </div>
         <div class="sheet-foot">
@@ -913,12 +934,42 @@ export function renderApp(cfg) {
       catch (e) { alert(e.message); }
     };
 
+    async function checkUpdate() {
+      try {
+        const data = await api('/api/version');
+        if (!data || !data.updateAvailable || !data.latest) return;
+        updateInfo = data;
+        const badge = document.getElementById('updateBadge');
+        if (!badge) return;
+        badge.href = data.latest.url || CFG.repoUrl;
+        badge.title = '发现新版本：' + (data.latest.tag || data.latest.title || data.latest.publishedAt) + '，点击查看';
+        badge.textContent = '新版本';
+        badge.hidden = false;
+      } catch (e) {}
+    }
+
     async function load() {
       domains = (await api('/api/domains')).domains;
       render();
     }
 
-    // 统一的点击分发:关闭弹窗遮罩、关闭排序菜单
+    async function exportBackup() {
+      try {
+        const data = await api('/api/export');
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'domain-tracker-' + todayStr() + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
     document.addEventListener('click', (e) => {
       if (e.target.id === 'overlay') closeForm();
       if (!e.target.closest('#sortWrap')) closeSortMenu();
@@ -929,13 +980,13 @@ export function renderApp(cfg) {
       if (overlay && overlay.classList.contains('show')) closeForm();
       closeSortMenu();
     });
-    // 未手动指定主题时,跟随系统外观变化同步图标
     const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
     if (themeMedia.addEventListener) {
       themeMedia.addEventListener('change', () => {
         if (!document.documentElement.dataset.theme) syncThemeButton();
       });
     }
+    checkUpdate();
     load().catch(e => {
       app.innerHTML = '<div class="screen"><div class="content-inner"><div class="list"><div class="list-empty"><div class="list-empty-icon" aria-hidden="true">' + ICONS.globe + '</div><h2>加载失败</h2><p>' + esc(e.message) + '</p></div></div></div></div>';
     });
